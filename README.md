@@ -3,7 +3,7 @@
 A Python + Streamlit web app for designing marine piping systems — pipe sizing, pump specification, BOM generation, and Excel/PDF export.
 
 **Live App:** https://pipe.sujikumar.com  
-**Built by:** [Suji Kumar C](https://sujikumar.com) — Marine Software Engineer
+**Built by:** [Suji Kumar C](https://sujikumar.com) — Digital Maritime Engineer
 
 ## Systems Covered
 

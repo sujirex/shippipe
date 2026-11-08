@@ -834,7 +834,7 @@ with tabs[13]:
         unsafe_allow_html=True
     )
     st.markdown("""
-**ShipPipe** is a marine piping system design tool built by **Suji Kumar C**, Marine Software Engineer at Shoft Shipyard, Gujarat.
+**ShipPipe** is a marine piping system design tool built by **Suji Kumar C**, Digital Maritime Engineer, Gujarat — [sujikumar.com](https://sujikumar.com).
 
 ### Systems (12 total)
 | # | System | Design Fluid | Velocity Range |
