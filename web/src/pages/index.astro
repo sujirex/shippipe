@@ -54,7 +54,7 @@ const WORKFLOW = [
       <div class="grid">
         {cards.filter((c) => g.tools.some((t) => t.key === `sys-${c.s.slug}`)).map((c) => (
           <a class="card sys" href={`/systems/${c.s.slug}/`}>
-            <span class="stripe" style={`--m:${c.main};--b:${c.band ?? c.main}`} aria-hidden="true"></span>
+            <span class="iso-band" style={`--m:${c.main};--b:${c.band ?? c.main}`} aria-hidden="true"></span>
             <span class="sys-body">
               <strong>{c.s.name}</strong>
               <small>{c.s.summary}</small>
@@ -115,7 +115,7 @@ const WORKFLOW = [
   .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
   .sys { display: flex; overflow: hidden; color: var(--ink); }
   .sys:hover, .tool:hover { border-color: var(--action-line); box-shadow: 0 4px 18px -10px color-mix(in srgb, var(--action) 50%, transparent); }
-  .stripe { flex: 0 0 10px; background: linear-gradient(var(--m) 0 38%, var(--b) 38% 62%, var(--m) 62% 100%); }
+  .iso-band { flex: 0 0 10px; background: linear-gradient(var(--m) 0 38%, var(--b) 38% 62%, var(--m) 62% 100%); }
   .sys-body { display: flex; flex-direction: column; gap: 4px; padding: 13px 15px; }
   .sys strong { font-size: 14px; }
   .sys small { color: var(--muted); font-size: 12.5px; line-height: 1.45; }
