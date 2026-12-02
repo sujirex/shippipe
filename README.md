@@ -1,49 +1,26 @@
-# ShipPipe — Marine Piping System Designer
+# ShipPipe — marine piping system designer (v2)
 
-A Python + Streamlit web app for designing marine piping systems — pipe sizing, pump specification, BOM generation, and Excel/PDF export.
+Static Astro site for Cloudflare Pages, served at **pipe.sujikumar.com**. Version 2 replaces the earlier Streamlit app (retired Dec 2026; its code remains in the git history before this commit).
 
-**Live App:** https://pipe.sujikumar.com  
-**Built by:** [Suji Kumar C](https://sujikumar.com) — Digital Maritime Engineer
+- 12 system designers (`/systems/<name>/`): band-aware pipe sizing (ASME B36.10M), Darcy–Weisbach + Colebrook losses, fittings by equivalent length, pump head and IEC motor, NPSH, MAWP check, weight, BOM with CSV export, live schematic in ISO 14726 colours.
+- 9 calculators (`/tools/<name>/`): pipe sizing, pressure drop, pump head & power, NPSH, wall thickness (ASME B31.3), thermal expansion, water hammer, compressed air, bilge main.
+- Project overview (`/project/`): all systems side by side from the values saved in the browser, combined BOM.
+- Reference guide (`/guide/`).
 
-## Systems Covered
-
-| System | Fluid | Velocity Range |
-|--------|-------|---------------|
-| Ballast | Sea Water | 1.5 – 3.0 m/s |
-| Bilge | Sea Water | 1.0 – 2.5 m/s |
-| Fuel Oil HFO | Heavy Fuel Oil | 0.5 – 1.0 m/s |
-| Fuel Oil MDO | Marine Diesel Oil | 0.8 – 1.5 m/s |
-| Fire & GS | Sea Water | 3.0 – 5.0 m/s |
-| Fresh Water | Fresh Water | 1.0 – 2.5 m/s |
-| Cooling SW | Sea Water | 1.5 – 3.0 m/s |
-| Cooling FW | Fresh Water | 1.0 – 2.5 m/s |
-
-## Features
-
-- Pipe sizing per ASME B36.10 (SCH 40 / 80 / 160)
-- Flow velocity, Reynolds number, Darcy-Weisbach pressure drop
-- Pump head, motor power (kW), NPSH check
-- Complete Bill of Materials per system
-- Excel + PDF spec sheet export
-- Dark/light theme (Streamlit built-in)
-
-## Run Locally
+## Develop
 
 ```bash
-pip install -r requirements.txt
-streamlit run app.py
+npm ci
+npm run dev        # http://localhost:4321
+npm test           # calculation tests
+npm run build      # astro check + build + dist/_headers (CSP) + sitemap
 ```
 
-## Deploy on Streamlit Cloud
+## Cloudflare Pages
 
-1. Fork this repo
-2. Go to [share.streamlit.io](https://share.streamlit.io)
-3. Connect repo, set `app.py` as entry point
-4. Deploy
+- Root directory: (empty — repository root)
+- Build command: `npm run build`
+- Output directory: `dist`
+- Node: 22 (set `NODE_VERSION=22` if the default is older)
 
-## Engineering References
-
-- Pipe schedules: ASME B36.10M
-- Pressure drop: Darcy-Weisbach equation + Colebrook-White friction factor
-- Fire system: SOLAS II-2 requirements
-- Fuel oil piping: SOLAS II-2 Reg. 4 (flanged joints in machinery spaces)
+Calculations live in `src/lib/` (pure functions, unit tested); each page is a spec in `src/calculators/`.
