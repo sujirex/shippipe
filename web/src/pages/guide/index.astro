@@ -1,0 +1,110 @@
+---
+import AppShell from '../../layouts/AppShell.astro';
+import { SYSTEMS } from '../../lib/systems';
+import { PIPES, SCHEDULES, FLUIDS, MATERIALS, FITTINGS, ISO_COLOURS } from '../../lib/data';
+import { pipeOf, pipeMass, frictionT } from '../../lib/hydraulics';
+import { f } from '../../lib/format';
+const fT100 = frictionT(0.045 / pipeOf(PIPES.find((p) => p.dn === 100)!, 'SCH 40').id);
+---
+<AppShell title="Reference Guide" description="ShipPipe reference: design velocity bands, materials, ISO 14726 pipe colours, ASME B36.10M schedules, fitting equivalent lengths, fluid properties and the formulas behind every calculator." pageKey="guide" crumb="Reference">
+  <div class="page-head"><h1>Reference guide</h1><p>The data and formulas ShipPipe uses. Typical values — the class rules and maker data govern.</p></div>
+  <nav class="toc card" aria-label="On this page">
+    <a href="#velocity">Velocity bands</a><a href="#materials">Materials</a><a href="#colours">Pipe colours</a><a href="#schedules">Pipe schedules</a><a href="#fittings">Fittings</a><a href="#fluids">Fluids</a><a href="#formulas">Formulas</a>
+  </nav>
+
+  <section id="velocity" class="card"><h2>Design velocity by system</h2>
+    <div class="scroll"><table class="tbl"><thead><tr><th>System</th><th>Fluid</th><th class="num">Min</th><th class="num">Recommended</th><th class="num">Max, m/s</th><th>Pump</th></tr></thead><tbody>
+      {SYSTEMS.map((s) => <tr><td><a href={`/systems/${s.slug}/`}>{s.name}</a></td><td>{s.fluid === 'air' ? 'Compressed air' : FLUIDS[s.fluid].name}</td><td class="num">{s.vMin}</td><td class="num">{s.vRec}</td><td class="num">{s.vMax}</td><td>{s.pumpType}</td></tr>)}
+    </tbody></table></div>
+    <p class="note">Low velocity lets solids settle and makes pipes heavy; high velocity erodes (especially Cu-Ni above about 3 m/s), raises noise and surge.</p>
+  </section>
+
+  <section id="materials" class="card"><h2>Materials by system</h2>
+    <div class="scroll"><table class="tbl"><thead><tr><th>System</th><th>Material</th><th>Standard</th><th>Note</th></tr></thead><tbody>
+      {SYSTEMS.map((s) => <tr><td>{s.name}</td><td>{s.materialText}</td><td>{s.standard}</td><td class="wrap">{s.materialNote}</td></tr>)}
+    </tbody></table></div>
+    <h3>Pipe material properties (typical)</h3>
+    <div class="scroll"><table class="tbl"><thead><tr><th>Material</th><th class="num">Roughness, mm</th><th class="num">Density, kg/m³</th><th class="num">α, 10⁻⁶/K</th><th class="num">E, GPa</th></tr></thead><tbody>
+      {Object.values(MATERIALS).map((m) => <tr><td>{m.name}</td><td class="num">{m.rough}</td><td class="num">{m.dens}</td><td class="num">{m.alpha}</td><td class="num">{m.E}</td></tr>)}
+    </tbody></table></div>
+  </section>
+
+  <section id="colours" class="card"><h2>Pipe identification colours — ISO 14726:2008</h2>
+    <p class="muted small">Main colour on the pipe, identification colour as a band in the middle. Screen colours approximate the RAL references.</p>
+    <div class="swatches">
+      {SYSTEMS.filter((s) => s.colour).map((s) => {
+        const m = ISO_COLOURS[s.colour!.main], b = s.colour!.band ? ISO_COLOURS[s.colour!.band] : null;
+        return <div class="sw"><span class="bar" style={`--m:${m.hex};--b:${(b ?? m).hex}`}></span><span><strong>{s.colour!.medium}</strong><small>{m.name} (RAL {m.ral}){b ? ` / ${b.name} (RAL ${b.ral})` : ''} · {s.name}</small></span></div>;
+      })}
+    </div>
+  </section>
+
+  <section id="schedules" class="card"><h2>ASME B36.10M pipe dimensions</h2>
+    <div class="scroll"><table class="tbl"><thead><tr><th>DN</th><th>NPS</th><th class="num">OD, mm</th>{SCHEDULES.map((s) => <th class="num">{s} wall</th>)}<th class="num">SCH 40 bore</th><th class="num">SCH 40 kg/m</th></tr></thead><tbody>
+      {PIPES.map((p) => <tr><td class="mono">DN{p.dn}</td><td>{p.nps}</td><td class="num">{f(p.od, 1)}</td>{SCHEDULES.map((s) => <td class="num">{f(p.wall[s], 2)}</td>)}<td class="num">{f(p.od - 2 * p.wall['SCH 40'], 2)}</td><td class="num">{f(pipeMass(p.od, p.wall['SCH 40']), 2)}</td></tr>)}
+    </tbody></table></div>
+  </section>
+
+  <section id="fittings" class="card"><h2>Fittings — equivalent length and K</h2>
+    <p class="muted small">K = (L/D) · f_T, where f_T is the fully turbulent friction factor of the pipe. Values for DN100 SCH 40 steel (f_T = {f(fT100, 4)}).</p>
+    <div class="scroll"><table class="tbl"><thead><tr><th>Fitting</th><th class="num">L/D</th><th class="num">K (DN100)</th></tr></thead><tbody>
+      {FITTINGS.map((x) => <tr><td>{x.label}</td><td class="num">{x.LD ?? '—'}</td><td class="num">{f(x.K ?? x.LD! * fT100, 2)}</td></tr>)}
+    </tbody></table></div>
+  </section>
+
+  <section id="fluids" class="card"><h2>Fluid properties used</h2>
+    <div class="scroll"><table class="tbl"><thead><tr><th>Fluid</th><th>At</th><th class="num">ρ, kg/m³</th><th class="num">ν, cSt</th><th class="num">p_v, kPa</th><th class="num">K, GPa</th></tr></thead><tbody>
+      {Object.values(FLUIDS).map((x) => <tr><td>{x.name}</td><td>{x.at}</td><td class="num">{x.rho}</td><td class="num">{x.nu}</td><td class="num">{x.pv}</td><td class="num">{x.K}</td></tr>)}
+    </tbody></table></div>
+    <p class="note">Oil viscosity changes strongly with temperature — enter the value at your pumping temperature on the system page.</p>
+  </section>
+
+  <section id="formulas" class="card"><h2>Formulas</h2>
+    <dl class="formulas">
+      <dt>Bore for a velocity</dt><dd class="mono">d = √(4Q / πv)</dd>
+      <dt>Reynolds number</dt><dd class="mono">Re = v·D / ν</dd>
+      <dt>Friction factor</dt><dd class="mono">1/√f = −2·log₁₀(ε/3.7D + 2.51/(Re·√f)) · laminar f = 64/Re</dd>
+      <dt>Pipe loss (Darcy–Weisbach)</dt><dd class="mono">Δp = f·(L/D)·ρv²/2</dd>
+      <dt>Fitting loss</dt><dd class="mono">Δp = ΣK·ρv²/2, K = (L/D)·f_T</dd>
+      <dt>Pump head</dt><dd class="mono">H = (Hs + h_f + p_out/ρg)·(1 + margin)</dd>
+      <dt>Shaft power</dt><dd class="mono">P = ρ·g·Q·H / η</dd>
+      <dt>NPSH available</dt><dd class="mono">NPSHa = p_s/ρg + z_s − h_fs − p_v/ρg</dd>
+      <dt>Wall thickness (ASME B31.3)</dt><dd class="mono">t = P·D / (2(S·E·W + P·Y)); t_nom = (t + c)/(1 − mill tol.)</dd>
+      <dt>Thermal growth</dt><dd class="mono">ΔL = α·L·ΔT · L_leg = √(3·E·D·ΔL / S_a)</dd>
+      <dt>Wave speed (Korteweg)</dt><dd class="mono">a = √((K/ρ) / (1 + K·D/(E·e)))</dd>
+      <dt>Surge (Joukowsky)</dt><dd class="mono">Δp = ρ·a·Δv for closure ≤ 2L/a</dd>
+      <dt>Compressed air (isothermal)</dt><dd class="mono">p₁² − p₂² = f·(L/D)·G²·R·T</dd>
+      <dt>Bilge main (cargo ships)</dt><dd class="mono">d = 25 + 1.68·√(L(B + D)) mm · Q = 5.75·10⁻³·d² m³/h</dd>
+    </dl>
+  </section>
+</AppShell>
+
+<style>
+  .page-head { margin-bottom: 14px; }
+  h1 { margin: 0; font-size: 26px; letter-spacing: -.02em; }
+  .page-head p { margin: 4px 0 0; color: var(--muted); }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: var(--r-xl); padding: 16px 18px; margin-bottom: 16px; min-width: 0; }
+  h2 { margin: 0 0 10px; font-size: 16px; }
+  h3 { margin: 18px 0 8px; font-size: 13px; }
+  .toc { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px; }
+  .toc a { padding: 6px 12px; border-radius: 999px; background: var(--plate); font-size: 12.5px; font-weight: 600; color: var(--ink-2); }
+  .toc a:hover { color: var(--action); }
+  section { scroll-margin-top: 80px; }
+  .scroll { overflow-x: auto; }
+  .tbl { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  .tbl th { text-align: left; font: 600 10.5px var(--font-mono); letter-spacing: .05em; text-transform: uppercase; color: var(--faint); padding: 7px 10px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+  .tbl td { padding: 7px 10px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+  .tbl td.wrap { white-space: normal; min-width: 240px; }
+  .tbl .num { text-align: right; font-family: var(--font-mono); }
+  .note { margin: 10px 0 0; font-size: 12px; color: var(--faint); }
+  .muted { color: var(--muted); } .small { font-size: 12.5px; }
+  .swatches { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; }
+  .sw { display: flex; gap: 10px; align-items: center; padding: 8px 10px; border-radius: var(--r-lg); background: var(--plate-2); }
+  .sw .bar { flex: 0 0 64px; height: 16px; border-radius: 4px; border: 1px solid var(--border-2); background: linear-gradient(90deg, var(--m) 0 35%, var(--b) 35% 65%, var(--m) 65% 100%); }
+  .sw span:last-child { display: flex; flex-direction: column; font-size: 12.5px; }
+  .sw small { color: var(--faint); }
+  .formulas { display: grid; grid-template-columns: max-content 1fr; gap: 8px 18px; margin: 0; font-size: 13px; }
+  .formulas dt { color: var(--muted); }
+  .formulas dd { margin: 0; }
+  @media (max-width: 640px) { .formulas { grid-template-columns: 1fr; } .formulas dd { margin-bottom: 6px; } }
+</style>

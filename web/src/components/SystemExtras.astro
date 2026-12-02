@@ -1,0 +1,105 @@
+---
+import type { CalculatorSpec, Values } from '../calculators/types';
+import type { SystemDef } from '../lib/systems';
+import type { SystemData } from '../calculators/systems';
+import { sectionSvg, curveSvg, lossesHtml, bomHtml } from '../lib/extras';
+import { MATERIALS } from '../lib/data';
+
+interface Props { spec: CalculatorSpec; sys: SystemDef }
+const { spec, sys } = Astro.props;
+const defaults: Values = Object.fromEntries(spec.inputs.map((i) => [i.id, i.default]));
+const r = spec.compute(defaults);
+const d = ('error' in r ? null : (r.data as unknown as SystemData));
+---
+<section class="extras" data-extras={spec.key}>
+  <div class="row">
+    <div class="card">
+      <h2>Pipe section</h2>
+      <div data-x="section" set:html={d ? sectionSvg(d) : ''} />
+    </div>
+    <div class="card">
+      <h2>{sys.fluid === 'air' ? 'Compressor' : 'Pump and system curves'}</h2>
+      <div data-x="curve" set:html={d ? curveSvg(d) : ''} />
+      <p class="small muted">{sys.pumpType} · {sys.drive}. {sys.pumpNote}</p>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="head"><h2>Where the pressure goes</h2><span class="small muted">Delivery line, fittings, equipment and suction</span></div>
+    <div class="scroll" data-x="losses" set:html={d ? lossesHtml(d) : ''} />
+  </div>
+
+  <div class="row">
+    <div class="card">
+      <h2>Material</h2>
+      <dl class="spec">
+        <dt>Pipe</dt><dd>{sys.materialText}</dd>
+        <dt>Standard</dt><dd>{sys.standard}</dd>
+        <dt>Default roughness</dt><dd>{MATERIALS[sys.material].rough} mm ({MATERIALS[sys.material].name})</dd>
+        <dt>Note</dt><dd>{sys.materialNote}</dd>
+      </dl>
+    </div>
+    <div class="card">
+      <h2>Rules to check</h2>
+      <ul class="rules">{sys.rules.map((x) => <li>{x}</li>)}</ul>
+      <p class="small muted">Summary only — the convention and class rule text govern.</p>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="head">
+      <h2>Bill of materials</h2>
+      <button type="button" class="btn" data-csv data-no-print>Download CSV</button>
+    </div>
+    <div class="scroll" data-x="bom" set:html={d ? bomHtml(d) : ''} />
+  </div>
+</section>
+
+<script>
+  import { sectionSvg, curveSvg, lossesHtml, bomHtml, bomCsv } from '../lib/extras';
+  import type { SystemData } from '../calculators/systems';
+  const box = document.querySelector<HTMLElement>('[data-extras]');
+  let last: SystemData | null = null;
+  document.addEventListener('calc:result', (e) => {
+    const det = (e as CustomEvent).detail as { key: string; result: { data?: SystemData } };
+    if (!box || det.key !== box.dataset.extras || !det.result.data) return;
+    const d = det.result.data; last = d;
+    const set = (k: string, html: string) => { const el = box.querySelector<HTMLElement>(`[data-x="${k}"]`); if (el) el.innerHTML = html; };
+    set('section', sectionSvg(d)); set('curve', curveSvg(d)); set('losses', lossesHtml(d)); set('bom', bomHtml(d));
+  });
+  box?.querySelector('[data-csv]')?.addEventListener('click', () => {
+    if (!last) return;
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([bomCsv(last)], { type: 'text/csv;charset=utf-8' }));
+    a.download = `ShipPipe-${last.slug}-BOM.csv`;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  });
+</script>
+
+<style>
+  .extras { display: flex; flex-direction: column; gap: 16px; margin-top: 20px; }
+  .row { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: 16px; }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: var(--r-xl); padding: 16px 18px; min-width: 0; }
+  h2 { margin: 0 0 10px; font-size: 14px; font-weight: 600; }
+  .head { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+  .head h2 { margin: 0; }
+  .btn { height: 34px; padding: 0 12px; border: 1px solid var(--border); border-radius: var(--r-md); background: var(--card); font-weight: 600; font-size: 12.5px; color: var(--ink-2); cursor: pointer; }
+  .btn:hover { border-color: var(--action-line); color: var(--action); }
+  .scroll { overflow-x: auto; }
+  .small { font-size: 12px; } .muted { color: var(--muted); }
+  .spec { display: grid; grid-template-columns: max-content 1fr; gap: 6px 14px; margin: 0; font-size: 13px; }
+  .spec dt { color: var(--faint); }
+  .spec dd { margin: 0; }
+  .rules { margin: 0; padding-left: 18px; font-size: 13px; display: flex; flex-direction: column; gap: 6px; }
+  .extras :global(.tbl) { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  .extras :global(.tbl th) { text-align: left; font: 600 10.5px var(--font-mono); letter-spacing: .05em; text-transform: uppercase; color: var(--faint); padding: 7px 10px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+  .extras :global(.tbl td) { padding: 7px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
+  .extras :global(.tbl .num) { text-align: right; font-family: var(--font-mono); white-space: nowrap; }
+  .extras :global(.tbl tr.hl td) { background: var(--action-tint); }
+  .extras :global(.tbl tr.tot td) { font-weight: 700; border-bottom: 0; }
+  .extras :global(.share) { display: block; width: 120px; height: 8px; border-radius: 4px; background: var(--plate); overflow: hidden; }
+  .extras :global(.share span) { display: block; height: 100%; background: var(--action); }
+  .extras :global(.dg) { max-height: 260px; }
+  @media print { .row { grid-template-columns: 1fr 1fr; } .card { break-inside: avoid; } }
+</style>

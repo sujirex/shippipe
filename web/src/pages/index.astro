@@ -1,0 +1,134 @@
+---
+import AppShell from '../layouts/AppShell.astro';
+import { toolsBySection, TOOLS } from '../data/registry';
+import { SYSTEMS } from '../lib/systems';
+import { systemSpecs } from '../calculators';
+import { ISO_COLOURS } from '../lib/data';
+import type { SystemData } from '../calculators/systems';
+
+const cards = SYSTEMS.map((s) => {
+  const spec = systemSpecs.find((x) => x.slug === s.slug)!;
+  const r = spec.compute(Object.fromEntries(spec.inputs.map((i) => [i.id, i.default])));
+  const d = 'error' in r ? null : (r.data as unknown as SystemData);
+  return { s, d, main: s.colour ? ISO_COLOURS[s.colour.main].hex : 'var(--border-2)', band: s.colour?.band ? ISO_COLOURS[s.colour.band].hex : null };
+});
+const calc = TOOLS.filter((t) => t.section === 'Calculators');
+const groups = toolsBySection().filter((g) => g.section !== 'Calculators' && g.section !== 'Reference');
+const WORKFLOW = [
+  { href: '/tools/pipe-sizing/', t: 'Size the pipe', d: 'Flow and velocity band' },
+  { href: '/tools/pressure-drop/', t: 'Pressure drop', d: 'Pipe, fittings, equipment' },
+  { href: '/tools/pump-power/', t: 'Pump & motor', d: 'Head, power, IEC size' },
+  { href: '/tools/npsh/', t: 'NPSH', d: 'Suction side check' },
+  { href: '/tools/wall-thickness/', t: 'Wall & schedule', d: 'ASME B31.3' },
+  { href: '/tools/water-hammer/', t: 'Surge', d: 'Valve closing time' },
+];
+---
+<AppShell title="Marine piping system designer" description="ShipPipe — marine piping system designer: 12 shipboard systems with live schematics, pipe sizing to ASME B36.10M, pressure drop, pump head and motor, NPSH, wall thickness, water hammer and bills of materials." pageKey="home">
+  <section class="hero">
+    <div class="hero-text">
+      <img src="/favicon.svg" alt="" width="56" height="56" class="emblem" />
+      <h1>Ship<span class="grad">Pipe</span></h1>
+      <p>Design the piping systems of a ship — size every line, see where the pressure goes, pick the pump and motor, and print the bill of materials. Every result has a live diagram and the working shown.</p>
+      <div class="hero-actions">
+        <a class="btn primary" href="/systems/ballast/">Start with ballast</a>
+        <a class="btn" href="/project/">Project overview</a>
+        <button type="button" class="btn" data-focus-search>Search <kbd>/</kbd></button>
+      </div>
+      <p class="counts">12 systems · {calc.length} calculators · ASME B36.10M · Darcy–Weisbach · free, no sign-in</p>
+    </div>
+    <div class="card stats">
+      <h2>Default ship, all systems</h2>
+      <div class="kpis">
+        <div><strong class="mono">{Math.round(cards.reduce((a, c) => a + (c.d?.motor ?? 0), 0))}</strong><span>kW installed pump motors</span></div>
+        <div><strong class="mono">{Math.round(cards.reduce((a, c) => a + (c.d?.mass ?? 0), 0) / 100) / 10}</strong><span>t of main-run pipe</span></div>
+        <div><strong class="mono">DN{Math.max(...cards.map((c) => c.d?.dn ?? 0))}</strong><span>largest main</span></div>
+        <div><strong class="mono">{cards.reduce((a, c) => a + (c.d?.bom.length ?? 0), 0)}</strong><span>BOM line items</span></div>
+      </div>
+      <a class="small" href="/project/">Change the systems and see the totals →</a>
+    </div>
+  </section>
+
+  {groups.map((g) => (
+    <section>
+      <h2 class="sec-title">{g.section}</h2>
+      <div class="grid">
+        {cards.filter((c) => g.tools.some((t) => t.key === `sys-${c.s.slug}`)).map((c) => (
+          <a class="card sys" href={`/systems/${c.s.slug}/`}>
+            <span class="stripe" style={`--m:${c.main};--b:${c.band ?? c.main}`} aria-hidden="true"></span>
+            <span class="sys-body">
+              <strong>{c.s.name}</strong>
+              <small>{c.s.summary}</small>
+              {c.d && <span class="chips"><span class="mono">DN{c.d.dn}</span><span class="mono">{c.d.v.toFixed(1)} m/s</span>{c.d.motor && <span class="mono">{c.d.motor} kW</span>}</span>}
+            </span>
+          </a>
+        ))}
+      </div>
+    </section>
+  ))}
+
+  <section>
+    <h2 class="sec-title">Design one line, step by step</h2>
+    <ol class="flow">
+      {WORKFLOW.map((w, i) => (
+        <li><a href={w.href} class="card flow-step"><span class="step mono">{i + 1}</span><span><strong>{w.t}</strong><small>{w.d}</small></span></a></li>
+      ))}
+    </ol>
+  </section>
+
+  <section>
+    <h2 class="sec-title">Calculators</h2>
+    <div class="grid">
+      {calc.map((t) => <a class="card tool" href={t.href}><strong>{t.title}</strong><p>{t.desc}</p></a>)}
+    </div>
+  </section>
+</AppShell>
+
+<script>
+  document.querySelector('[data-focus-search]')?.addEventListener('click', () => document.getElementById('tool-search')?.focus());
+</script>
+
+<style>
+  .hero { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(260px, 1fr); gap: 20px; margin-bottom: 26px; }
+  .hero-text { padding: 26px 26px 22px; border-radius: var(--r-xl); border: 1px solid var(--border); background:
+    radial-gradient(120% 140% at 100% 0%, color-mix(in srgb, #0891B2 14%, transparent), transparent 55%),
+    radial-gradient(90% 120% at 0% 100%, color-mix(in srgb, #7C3AED 10%, transparent), transparent 60%), var(--card); }
+  .emblem { display: block; margin-bottom: 10px; border-radius: 14px; }
+  h1 { margin: 0; font-size: 42px; letter-spacing: -.03em; line-height: 1.05; }
+  .grad { background: linear-gradient(90deg, #0891B2, #2563EB 35%, #7C3AED 70%, #DB2777); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .hero-text p { margin: 10px 0 0; color: var(--muted); max-width: 60ch; font-size: 15px; }
+  .hero-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
+  .btn { display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 16px; border-radius: var(--r-md); border: 1px solid var(--border); background: var(--card); color: var(--ink-2); font-weight: 600; font-size: 13.5px; cursor: pointer; }
+  .btn:hover { border-color: var(--action-line); color: var(--action); }
+  .btn.primary { background: var(--action); border-color: var(--action); color: var(--on-action); }
+  .btn.primary:hover { background: var(--action-hover); color: var(--on-action); }
+  kbd { font-family: var(--font-mono); font-size: 11px; border: 1px solid color-mix(in srgb, currentColor 40%, transparent); border-radius: 5px; padding: 0 5px; }
+  .counts { font-size: 12px !important; color: var(--faint) !important; }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: var(--r-xl); }
+  .stats { padding: 18px; display: flex; flex-direction: column; gap: 14px; }
+  .stats h2 { margin: 0; font-size: 14px; }
+  .kpis { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .kpis div { padding: 12px; border-radius: var(--r-lg); background: var(--plate-2); display: flex; flex-direction: column; }
+  .kpis strong { font-size: 24px; color: var(--action); }
+  .kpis span { font-size: 12px; color: var(--muted); }
+  .small { font-size: 12.5px; }
+  .sec-title { margin: 26px 0 10px; font-size: 11.5px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--faint); }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+  .sys { display: flex; overflow: hidden; color: var(--ink); }
+  .sys:hover, .tool:hover { border-color: var(--action-line); box-shadow: 0 4px 18px -10px color-mix(in srgb, var(--action) 50%, transparent); }
+  .stripe { flex: 0 0 10px; background: linear-gradient(var(--m) 0 38%, var(--b) 38% 62%, var(--m) 62% 100%); }
+  .sys-body { display: flex; flex-direction: column; gap: 4px; padding: 13px 15px; }
+  .sys strong { font-size: 14px; }
+  .sys small { color: var(--muted); font-size: 12.5px; line-height: 1.45; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+  .chips span { font-size: 11.5px; padding: 2px 8px; border-radius: 999px; background: var(--plate); color: var(--ink-2); }
+  .flow { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 10px; }
+  .flow-step { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; color: var(--ink); height: 100%; box-sizing: border-box; }
+  .flow-step:hover { border-color: var(--action-line); }
+  .step { flex: 0 0 24px; height: 24px; border-radius: 12px; display: inline-flex; align-items: center; justify-content: center; background: var(--action-tint); color: var(--action); font-size: 12px; font-weight: 700; }
+  .flow-step strong { display: block; font-size: 13.5px; }
+  .flow-step small { color: var(--faint); font-size: 12px; }
+  .tool { display: block; padding: 14px 16px; color: var(--ink); }
+  .tool strong { font-size: 14px; }
+  .tool p { margin: 4px 0 0; font-size: 12.5px; color: var(--muted); line-height: 1.5; }
+  @media (max-width: 760px) { .hero { grid-template-columns: 1fr; } h1 { font-size: 34px; } }
+</style>

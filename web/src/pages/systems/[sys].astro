@@ -1,0 +1,26 @@
+---
+import AppShell from '../../layouts/AppShell.astro';
+import CalculatorPage from '../../components/CalculatorPage.astro';
+import SystemExtras from '../../components/SystemExtras.astro';
+import { systemSpecs } from '../../calculators';
+import type { CalculatorSpec } from '../../calculators/types';
+import { systemBySlug } from '../../lib/systems';
+
+export function getStaticPaths() {
+  return systemSpecs.map((spec) => ({ params: { sys: spec.slug! }, props: { spec } }));
+}
+const { spec } = Astro.props as { spec: CalculatorSpec };
+const sys = systemBySlug(spec.slug!)!;
+---
+<AppShell title={spec.title} description={spec.description} pageKey={spec.key} crumb="Systems">
+  <CalculatorPage spec={spec}>
+    <SystemExtras slot="after" spec={spec} sys={sys} />
+  </CalculatorPage>
+</AppShell>
+
+<script>
+  import { mount } from '../../scripts/calculator';
+  import { loaders } from '../../calculators/loaders';
+  const key = document.querySelector<HTMLElement>('[data-calc]')?.dataset.calc;
+  if (key && loaders[key]) loaders[key]().then(mount);
+</script>
