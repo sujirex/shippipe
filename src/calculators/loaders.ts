@@ -7,6 +7,6 @@ const sys = (slug: string) => () => import('./systems').then((m) => m.systemSpec
 export const loaders: Record<string, () => Promise<CalculatorSpec>> = {
   'pipe-sizing': tool('sizingSpec'), 'pressure-drop': tool('dropSpec'), 'pump-power': tool('pumpSpec'), npsh: tool('npshSpec'),
   'wall-thickness': tool('wallSpec'), 'thermal-expansion': tool('expansionSpec'), 'water-hammer': tool('hammerSpec'),
-  'compressed-air': tool('airSpec'), 'bilge-main': tool('bilgeSpec'),
+  'compressed-air': tool('airSpec'), 'bilge-main': tool('bilgeSpec'), 'pipe-class': tool('classSpec'),
   ...Object.fromEntries(['ballast', 'bilge', 'hfo', 'mdo', 'fire-main', 'fresh-water', 'cooling-sw', 'cooling-fw', 'lube-oil', 'hydraulic', 'compressed-air', 'sewage'].map((k) => [`sys-${k}`, sys(k)])),
 };

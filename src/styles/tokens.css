@@ -94,6 +94,9 @@ button, input, select { font: inherit; color: inherit; }
 .dg .flowhead { fill: var(--ink); }
 .dg .block { fill: var(--card); stroke: var(--ink-2); stroke-width: 1.4; }
 .dg .blocktext { font-size: 12.5px; font-weight: 600; fill: var(--ink-2); }
+.dg .zone.z1 { fill: color-mix(in srgb, var(--fail) 12%, var(--card)); } .dg .zone.z2 { fill: color-mix(in srgb, var(--warn) 16%, var(--card)); } .dg .zone.z3 { fill: color-mix(in srgb, var(--pass) 16%, var(--card)); }
+.dg text.zl { font: 700 12px var(--font-mono); fill: var(--ink-2); letter-spacing: .04em; }
+.dg .pt { fill: var(--action); stroke: var(--card); stroke-width: 2; }
 .dg text.big { font-size: 14px; font-weight: 600; }
 .dg .vtrack { fill: var(--plate); stroke: var(--border-2); }
 .dg .vband { fill: var(--pass-tint); stroke: var(--pass); stroke-width: 1; }

@@ -8,6 +8,7 @@ import {
   npsh, waterVapour, wallB313, mawpB313, expansion, hammer, airLine, bilgeRule, pipeOf, G,
 } from '../lib/hydraulics';
 import { crossSection, pumpChart } from '../lib/diagrams';
+import { classify, MEDIA, type Medium } from '../lib/pipeclass';
 import { dnInput, schInput, fluidInputs, materialInput, fluidOf, materialOf, schOf, pipeOfInput } from './common';
 
 const T = 'Tools';
@@ -703,5 +704,81 @@ export const bilgeSpec: CalculatorSpec = {
   next: [{ href: '/systems/bilge/', label: 'Bilge system designer' }],
 };
 
-export const toolSpecs = [sizingSpec, dropSpec, pumpSpec, npshSpec, wallSpec, expansionSpec, hammerSpec, airSpec, bilgeSpec];
+
+/* ================================================================== */
+/* 10. Piping class (IACS UR P2)                                        */
+/* ================================================================== */
+export const classSpec: CalculatorSpec = {
+  key: 'pipe-class', base: 'tools', title: 'Piping Class', section: T,
+  summary: 'Medium, design pressure and temperature → Class I, II or III to IACS UR P2, with test pressure and NDT',
+  description: 'Marine piping class calculator to IACS UR P2 Table 1: Class I, II or III from the medium, design pressure and design temperature, with the hydrostatic test pressure, radiography extent, joint and material notes.',
+  valueCount: 7, stepCount: 6, hasSide: true,
+  inputs: [
+    { kind: 'select', id: 'medium', label: 'Medium', default: 'other', callout: 1, options: MEDIA.map((m) => ({ value: m.key, label: m.label, sub: m.sub })), hint: 'Water, sea water and air are "other media"' },
+    { kind: 'number', id: 'P', label: 'Design pressure P', unit: 'bar', default: 10, min: 0, step: 0.5, callout: 2, hint: 'Gauge; at least the highest relief valve setting' },
+    { kind: 'number', id: 'T', label: 'Design temperature T', unit: '°C', default: 40, min: -60, step: 5, callout: 3 },
+    { kind: 'check', id: 'safe', label: 'Special safeguards fitted (e.g. double-wall, leak detection)', default: false, showIf: { id: 'medium', in: ['hazardous', 'toxic'] } },
+  ],
+  compute(v) {
+    const P = num(v.P), Tt = num(v.T), medium = String(v.medium) as Medium;
+    if (P == null || P < 0) return { error: 'Enter the design pressure (0 or more)' };
+    if (Tt == null) return { error: 'Enter the design temperature' };
+    const safe = medium === 'hazardous' ? !!v.safe : false;
+    const r = classify(medium, P, Tt, safe), m = MEDIA.find((x) => x.key === medium)!;
+    const L = r.limits;
+    return {
+      status: 'info',
+      verdict: `Class ${r.cls} piping`,
+      detail: r.why,
+      hero: { label: 'Piping class', value: r.cls, unit: '', sub: m.label },
+      side: { label: 'Shop hydro test', value: r.testBar != null ? f(r.testBar, 1) : '—', sub: r.testBar != null ? 'bar = 1.5 × P' : 'not required by P2.8.1' },
+      values: [
+        { group: 'Limits for this medium', label: 'Class I above', value: L ? `${L.p1} / ${L.t1}` : '—', unit: L ? 'bar / °C · either' : 'set by medium' },
+        { group: 'Limits for this medium', label: 'Class III up to', value: L ? `${L.p3} / ${L.t3}` : '—', unit: L ? 'bar / °C · both' : 'set by medium' },
+        { group: 'What the class sets', label: 'Hydrostatic test', value: r.testBar != null ? f(r.testBar, 1) : '—', unit: r.testBar != null ? 'bar' : '' },
+        { group: 'What the class sets', label: 'Radiography', value: r.cls === 'I' ? '100 %' : r.cls === 'II' ? '≥ 10 %' : 'none', unit: r.cls === 'I' ? 'OD > 75 mm' : r.cls === 'II' ? 'random, OD > 100 mm' : '' },
+        { group: 'What the class sets', label: 'Pipe', value: r.cls === 'III' ? 'any' : 'seamless', unit: r.cls === 'III' ? 'to society rules' : 'or equivalent' },
+        { group: 'Design point', label: 'P', value: f(P, 1), unit: 'bar' },
+        { group: 'Design point', label: 'T', value: f(Tt, 0), unit: '°C' },
+      ],
+      steps: [
+        { expr: L ? `Class I if P > ${L.p1} bar or T > ${L.t1} °C` : 'Class set by the medium, not by P and T', result: r.cls === 'I' ? 'yes' : L ? 'no' : `Class ${r.cls}` },
+        { expr: L ? `Class III if P ≤ ${L.p3} bar and T ≤ ${L.t3} °C` : r.why, result: L ? (r.cls === 'III' ? 'yes' : 'no') : '' },
+        { expr: r.testWhy, result: r.testBar != null ? `${f(r.testBar, 1)} bar` : '—' },
+        { expr: r.radiography, result: '' },
+        { expr: r.joints, result: '' },
+        { expr: r.material, result: '' },
+      ],
+      data: { cls: r.cls, P, T: Tt, medium, radiography: r.radiography, joints: r.joints, material: r.material },
+    };
+  },
+  diagram(v, r) {
+    const W = 680, H = 300;
+    const medium = String(v.medium) as Medium, L = MEDIA.find((x) => x.key === medium)?.limits;
+    if (!r) return svg(W, H, 'Piping class chart', text(W / 2, H / 2, 'Enter pressure and temperature', 'cap mid'));
+    const d = r.data as { cls: string; P: number; T: number };
+    if (!L) {
+      let b = text(W / 2, 110, `Class ${d.cls}`, 'mid big') + text(W / 2, 140, 'For this medium the class does not depend on pressure and temperature.', 'cap mid');
+      return svg(W, H, `Class ${d.cls}`, b);
+    }
+    const pmax = nice(Math.max(L.p1 * 1.5, d.P * 1.15)), tmax = nice(Math.max(L.t1 * 1.3, d.T * 1.15));
+    const a: Axes = { x0: 70, y0: 26, w: 560, h: 220, xmax: tmax, ymax: pmax };
+    const X = (t: number) => sx(a, Math.max(0, Math.min(t, tmax))), Y = (p: number) => sy(a, Math.max(0, Math.min(p, pmax)));
+    let b = `<rect x="${a.x0}" y="${a.y0}" width="${a.w}" height="${a.h}" class="zone z1"/>`;
+    b += `<rect x="${a.x0}" y="${Y(L.p1)}" width="${X(L.t1) - a.x0}" height="${a.y0 + a.h - Y(L.p1)}" class="zone z2"/>`;
+    b += `<rect x="${a.x0}" y="${Y(L.p3)}" width="${X(L.t3) - a.x0}" height="${a.y0 + a.h - Y(L.p3)}" class="zone z3"/>`;
+    b += axes(a, 'design temperature, °C', 'design pressure, bar', (x) => f(x, 0));
+    b += text(X(L.t3) - 6, Y(L.p3) + 16, 'Class III', 'end zl');
+    b += text(X(L.t1) - 6, Y(L.p1) + 16, 'Class II', 'end zl');
+    b += text((X(L.t1) + a.x0 + a.w) / 2, a.y0 + 22, 'Class I', 'mid zl');
+    const px = X(d.T), py = Y(d.P);
+    b += circle(px, py, 6, 'pt') + text(px + 10, py - 8, `${f(d.P, 1)} bar · ${f(d.T, 0)} °C`, 'mono');
+    b += tag(2, a.x0 - 52, a.y0 + 40) + tag(3, a.x0 + a.w - 10, a.y0 + a.h + 26);
+    return svg(W, H, `Pressure–temperature chart: Class III below ${L.p3} bar and ${L.t3} °C, Class I above ${L.p1} bar or ${L.t1} °C, design point in Class ${d.cls}`, b);
+  },
+  note: 'IACS UR P2 Table 1 (Rev.3, 2023). Class II and III need both pressure and temperature within the limits; either one above the Class II limit makes it Class I. Each class society adds its own notes and exceptions (for example machinery-space fuel lines) — its rules govern.',
+  next: [{ href: '/tools/wall-thickness/', label: 'Wall thickness' }, { href: '/guide/#classes', label: 'Piping classes in the guide' }],
+};
+
+export const toolSpecs = [sizingSpec, dropSpec, pumpSpec, npshSpec, wallSpec, expansionSpec, hammerSpec, airSpec, bilgeSpec, classSpec];
 export { esc };

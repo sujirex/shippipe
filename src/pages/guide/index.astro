@@ -2,29 +2,86 @@
 import AppShell from '../../layouts/AppShell.astro';
 import { SYSTEMS } from '../../lib/systems';
 import { PIPES, SCHEDULES, FLUIDS, MATERIALS, FITTINGS, ISO_COLOURS } from '../../lib/data';
-import { pipeOf, pipeMass, frictionT } from '../../lib/hydraulics';
+import { pipeOf, pipeMass, frictionT, friction } from '../../lib/hydraulics';
+import { MEDIA } from '../../lib/pipeclass';
 import { f } from '../../lib/format';
 const fT100 = frictionT(0.045 / pipeOf(PIPES.find((p) => p.dn === 100)!, 'SCH 40').id);
+// ---------- velocity bands, log scale so air (8–20 m/s) and oils (0.5–1.5 m/s) both read
+const vbands = (() => {
+  const W = 760, rowH = 24, x0 = 215, x1 = 740, y0 = 34, lo = Math.log(0.3), hi = Math.log(25);
+  const X = (v: number) => x0 + ((Math.log(v) - lo) / (hi - lo)) * (x1 - x0);
+  const H = y0 + SYSTEMS.length * rowH + 30;
+  let b = '';
+  for (const t of [0.5, 1, 2, 3, 5, 10, 20]) b += `<line x1="${X(t)}" y1="${y0 - 6}" x2="${X(t)}" y2="${H - 26}" class="grid"/><text x="${X(t)}" y="${y0 - 12}" class="cap mid">${t}</text>`;
+  SYSTEMS.forEach((s, i) => {
+    const y = y0 + i * rowH;
+    b += `<text x="${x0 - 10}" y="${y + 15}" class="end vl">${s.name}</text>`;
+    b += `<rect x="${X(s.vMin)}" y="${y + 5}" width="${X(s.vMax) - X(s.vMin)}" height="13" rx="4" class="band"><title>${s.name}: ${s.vMin}–${s.vMax} m/s, recommended ${s.vRec}</title></rect>`;
+    b += `<line x1="${X(s.vRec)}" y1="${y + 2}" x2="${X(s.vRec)}" y2="${y + 21}" class="rec"/>`;
+  });
+  b += `<text x="${x1}" y="${H - 6}" class="cap end">velocity, m/s (log scale) · bar = min–max band · tick = recommended</text>`;
+  return `<svg class="dg chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Design velocity band of each system on a log scale, from about 0.5 m/s for heavy fuel oil to 20 m/s for compressed air; the table below gives the numbers">${b}</svg>`;
+})();
+// ---------- Moody chart drawn with the same friction function the calculators use
+const moody = (() => {
+  const W = 760, H = 380, x0 = 70, x1 = 640, y0 = 26, y1 = 330;
+  const lx0 = Math.log10(600), lx1 = Math.log10(1e8), ly0 = Math.log10(0.005), ly1 = Math.log10(0.1);
+  const X = (re: number) => x0 + ((Math.log10(re) - lx0) / (lx1 - lx0)) * (x1 - x0);
+  const Y = (fr: number) => y1 - ((Math.log10(fr) - ly0) / (ly1 - ly0)) * (y1 - y0);
+  let b = `<rect x="${x0}" y="${y0}" width="${x1 - x0}" height="${y1 - y0}" class="frame"/>`;
+  for (let e = 3; e <= 8; e++) b += `<line x1="${X(10 ** e)}" y1="${y0}" x2="${X(10 ** e)}" y2="${y1}" class="grid"/><text x="${X(10 ** e)}" y="${y1 + 16}" class="cap mid">10${['³', '⁴', '⁵', '⁶', '⁷', '⁸'][e - 3]}</text>`;
+  for (const fr of [0.006, 0.008, 0.01, 0.02, 0.03, 0.04, 0.05, 0.06, 0.08, 0.1]) b += `<line x1="${x0}" y1="${Y(fr)}" x2="${x1}" y2="${Y(fr)}" class="grid"/><text x="${x0 - 6}" y="${Y(fr) + 4}" class="cap end">${fr}</text>`;
+  b += `<rect x="${X(2300)}" y="${y0}" width="${X(4000) - X(2300)}" height="${y1 - y0}" class="trans"/><text x="${(X(2300) + X(4000)) / 2}" y="${y0 + 14}" class="cap mid">transition</text>`;
+  b += `<polyline points="${[600, 1000, 1500, 2300].map((re) => `${X(re).toFixed(1)},${Y(64 / re).toFixed(1)}`).join(' ')}" class="lam"/><text x="${X(640)}" y="${Y(64 / 1900) + 30}" class="cap">laminar</text><text x="${X(640)}" y="${Y(64 / 1900) + 44}" class="cap">f = 64/Re</text>`;
+  const curves: [number, string][] = [[0.05, 'r5'], [0.01, 'r4'], [1e-3, 'r3'], [1e-4, 'r2'], [1e-5, 'r1'], [0, 'r0']];
+  for (const [eD, cls] of curves) {
+    const pts: string[] = [];
+    for (let k = 0; k <= 80; k++) { const re = 10 ** (Math.log10(4000) + (k / 80) * (8 - Math.log10(4000))); const fr = friction(re, eD).f; if (fr >= 0.005 && fr <= 0.1) pts.push(`${X(re).toFixed(1)},${Y(fr).toFixed(1)}`); }
+    b += `<polyline points="${pts.join(' ')}" class="mc ${cls}"/>`;
+    const fEnd = friction(1e8, eD).f;
+    b += `<text x="${x1 + 8}" y="${Y(fEnd) + 4}" class="cap">${eD === 0 ? 'smooth' : `ε/D ${eD}`}</text>`;
+  }
+  b += `<text x="${(x0 + x1) / 2}" y="${y1 + 36}" class="cap mid">Reynolds number Re = v·D/ν</text><text x="${x0 - 60}" y="${y0 - 14}" class="cap">friction factor f</text>`;
+  return `<svg class="dg chart" viewBox="0 0 ${W} ${H + 10}" role="img" aria-label="Moody chart: Darcy friction factor against Reynolds number, laminar line and Colebrook curves for relative roughness from smooth to 0.05">${b}</svg>`;
+})();
 ---
 <AppShell title="Reference Guide" description="ShipPipe reference: design velocity bands, materials, ISO 14726 pipe colours, ASME B36.10M schedules, fitting equivalent lengths, fluid properties and the formulas behind every calculator." pageKey="guide" crumb="Reference">
   <div class="page-head"><h1>Reference guide</h1><p>The data and formulas ShipPipe uses. Typical values — the class rules and maker data govern.</p></div>
   <nav class="toc card" aria-label="On this page">
-    <a href="#velocity">Velocity bands</a><a href="#materials">Materials</a><a href="#colours">Pipe colours</a><a href="#schedules">Pipe schedules</a><a href="#fittings">Fittings</a><a href="#fluids">Fluids</a><a href="#formulas">Formulas</a>
+    <a href="#velocity">Velocity bands</a><a href="#classes">Piping classes</a><a href="#materials">Materials</a><a href="#colours">Pipe colours</a><a href="#schedules">Pipe schedules</a><a href="#friction">Friction</a><a href="#fittings">Fittings</a><a href="#fluids">Fluids</a><a href="#formulas">Formulas</a>
   </nav>
 
   <section id="velocity" class="card"><h2>Design velocity by system</h2>
-    <div class="scroll"><table class="tbl"><thead><tr><th>System</th><th>Fluid</th><th class="num">Min</th><th class="num">Recommended</th><th class="num">Max, m/s</th><th>Pump</th></tr></thead><tbody>
+    <div class="scroll" tabindex="0"><div class="wide" set:html={vbands} /></div>
+    <div class="scroll" tabindex="0"><table class="tbl"><thead><tr><th>System</th><th>Fluid</th><th class="num">Min</th><th class="num">Recommended</th><th class="num">Max, m/s</th><th>Pump</th></tr></thead><tbody>
       {SYSTEMS.map((s) => <tr><td><a href={`/systems/${s.slug}/`}>{s.name}</a></td><td>{s.fluid === 'air' ? 'Compressed air' : FLUIDS[s.fluid].name}</td><td class="num">{s.vMin}</td><td class="num">{s.vRec}</td><td class="num">{s.vMax}</td><td>{s.pumpType}</td></tr>)}
     </tbody></table></div>
     <p class="note">Low velocity lets solids settle and makes pipes heavy; high velocity erodes (especially Cu-Ni above about 3 m/s), raises noise and surge.</p>
   </section>
 
+  <section id="classes" class="card"><h2>Piping classes — IACS UR P2</h2>
+    <p class="lead">Pressure piping is split into Class I, II and III for testing, joint types, heat treatment and welding procedure. Class II and III need both the pressure and the temperature within their limits; either one above the Class II limit makes the pipe Class I. Work out a line in the <a href="/tools/pipe-class/">Piping Class</a> calculator.</p>
+    <div class="scroll" tabindex="0"><table class="tbl"><thead><tr><th>Medium</th><th>Class I if</th><th>Class II</th><th>Class III if</th></tr></thead><tbody>
+      {MEDIA.map((m) => <tr><td><b>{m.label}</b><span class="sub">{m.sub}</span></td>
+        {m.limits ? <><td class="mono">P &gt; {m.limits.p1} bar or T &gt; {m.limits.t1} °C</td><td>between</td><td class="mono">P ≤ {m.limits.p3} bar and T ≤ {m.limits.t3} °C</td></>
+          : m.key === 'toxic' ? <><td>always without safeguards</td><td>corrosive only, with special safeguards</td><td>not allowed</td></>
+          : m.key === 'hazardous' ? <><td>without special safeguards</td><td>with special safeguards</td><td>not allowed</td></>
+          : <><td>—</td><td>—</td><td>always</td></>}</tr>)}
+    </tbody></table></div>
+    <ul class="pts">
+      <li><b>Hydrostatic test</b> (UR P2.8.1): Class I and II pipes, and steam, feed water, compressed air and fuel oil pipes above 3.5 bar, to 1.5 × design pressure after manufacture and before insulation or coating.</li>
+      <li><b>Radiography of butt welds</b>: 100 % for Class I above 75 mm outside diameter; at least 10 % random for Class II above 100 mm.</li>
+      <li><b>Material</b>: Class I and II pipes seamless, or welded pipe the society accepts as equivalent.</li>
+    </ul>
+    <p class="note">Summary of IACS UR P2 (Rev.3, 2023). Each class society adds notes and exceptions; its rules govern.</p>
+  </section>
+
   <section id="materials" class="card"><h2>Materials by system</h2>
-    <div class="scroll"><table class="tbl"><thead><tr><th>System</th><th>Material</th><th>Standard</th><th>Note</th></tr></thead><tbody>
+    <div class="scroll" tabindex="0"><table class="tbl"><thead><tr><th>System</th><th>Material</th><th>Standard</th><th>Note</th></tr></thead><tbody>
       {SYSTEMS.map((s) => <tr><td>{s.name}</td><td>{s.materialText}</td><td>{s.standard}</td><td class="wrap">{s.materialNote}</td></tr>)}
     </tbody></table></div>
     <h3>Pipe material properties (typical)</h3>
-    <div class="scroll"><table class="tbl"><thead><tr><th>Material</th><th class="num">Roughness, mm</th><th class="num">Density, kg/m³</th><th class="num">α, 10⁻⁶/K</th><th class="num">E, GPa</th></tr></thead><tbody>
+    <div class="scroll" tabindex="0"><table class="tbl"><thead><tr><th>Material</th><th class="num">Roughness, mm</th><th class="num">Density, kg/m³</th><th class="num">α, 10⁻⁶/K</th><th class="num">E, GPa</th></tr></thead><tbody>
       {Object.values(MATERIALS).map((m) => <tr><td>{m.name}</td><td class="num">{m.rough}</td><td class="num">{m.dens}</td><td class="num">{m.alpha}</td><td class="num">{m.E}</td></tr>)}
     </tbody></table></div>
   </section>
@@ -40,20 +97,25 @@ const fT100 = frictionT(0.045 / pipeOf(PIPES.find((p) => p.dn === 100)!, 'SCH 40
   </section>
 
   <section id="schedules" class="card"><h2>ASME B36.10M pipe dimensions</h2>
-    <div class="scroll"><table class="tbl"><thead><tr><th>DN</th><th>NPS</th><th class="num">OD, mm</th>{SCHEDULES.map((s) => <th class="num">{s} wall</th>)}<th class="num">SCH 40 bore</th><th class="num">SCH 40 kg/m</th></tr></thead><tbody>
+    <div class="scroll" tabindex="0"><table class="tbl"><thead><tr><th>DN</th><th>NPS</th><th class="num">OD, mm</th>{SCHEDULES.map((s) => <th class="num">{s} wall</th>)}<th class="num">SCH 40 bore</th><th class="num">SCH 40 kg/m</th></tr></thead><tbody>
       {PIPES.map((p) => <tr><td class="mono">DN{p.dn}</td><td>{p.nps}</td><td class="num">{f(p.od, 1)}</td>{SCHEDULES.map((s) => <td class="num">{f(p.wall[s], 2)}</td>)}<td class="num">{f(p.od - 2 * p.wall['SCH 40'], 2)}</td><td class="num">{f(pipeMass(p.od, p.wall['SCH 40']), 2)}</td></tr>)}
     </tbody></table></div>
   </section>
 
+  <section id="friction" class="card"><h2>Friction factor — Moody chart</h2>
+    <p class="lead">Every pressure-drop figure in ShipPipe uses the Darcy friction factor from the Colebrook equation (64/Re when laminar). This chart is drawn with that same function. New steel pipe of DN100 has ε/D ≈ 0.0004; sea-water lines usually run at Re 10⁵–10⁶, where roughness, not viscosity, sets the loss.</p>
+    <div class="scroll" tabindex="0"><div class="wide" set:html={moody} /></div>
+  </section>
+
   <section id="fittings" class="card"><h2>Fittings — equivalent length and K</h2>
     <p class="muted small">K = (L/D) · f_T, where f_T is the fully turbulent friction factor of the pipe. Values for DN100 SCH 40 steel (f_T = {f(fT100, 4)}).</p>
-    <div class="scroll"><table class="tbl"><thead><tr><th>Fitting</th><th class="num">L/D</th><th class="num">K (DN100)</th></tr></thead><tbody>
+    <div class="scroll" tabindex="0"><table class="tbl"><thead><tr><th>Fitting</th><th class="num">L/D</th><th class="num">K (DN100)</th></tr></thead><tbody>
       {FITTINGS.map((x) => <tr><td>{x.label}</td><td class="num">{x.LD ?? '—'}</td><td class="num">{f(x.K ?? x.LD! * fT100, 2)}</td></tr>)}
     </tbody></table></div>
   </section>
 
   <section id="fluids" class="card"><h2>Fluid properties used</h2>
-    <div class="scroll"><table class="tbl"><thead><tr><th>Fluid</th><th>At</th><th class="num">ρ, kg/m³</th><th class="num">ν, cSt</th><th class="num">p_v, kPa</th><th class="num">K, GPa</th></tr></thead><tbody>
+    <div class="scroll" tabindex="0"><table class="tbl"><thead><tr><th>Fluid</th><th>At</th><th class="num">ρ, kg/m³</th><th class="num">ν, cSt</th><th class="num">p_v, kPa</th><th class="num">K, GPa</th></tr></thead><tbody>
       {Object.values(FLUIDS).map((x) => <tr><td>{x.name}</td><td>{x.at}</td><td class="num">{x.rho}</td><td class="num">{x.nu}</td><td class="num">{x.pv}</td><td class="num">{x.K}</td></tr>)}
     </tbody></table></div>
     <p class="note">Oil viscosity changes strongly with temperature — enter the value at your pumping temperature on the system page.</p>
@@ -97,6 +159,21 @@ const fT100 = frictionT(0.045 / pipeOf(PIPES.find((p) => p.dn === 100)!, 'SCH 40
   .tbl td.wrap { white-space: normal; min-width: 240px; }
   .tbl .num { text-align: right; font-family: var(--font-mono); }
   .note { margin: 10px 0 0; font-size: 12px; color: var(--faint); }
+  .lead { margin: 0 0 10px; font-size: 13.5px; line-height: 1.6; max-width: 90ch; color: var(--ink-2); }
+  .lead a, .note a { text-decoration: underline; text-underline-offset: 2px; }
+  .sub { display: block; font-size: 11.5px; color: var(--faint); white-space: normal; } .mono { font-family: var(--font-mono); }
+  .pts { margin: 12px 0 0; padding-left: 20px; font-size: 13px; line-height: 1.6; }
+  .wide { min-width: 640px; }
+  :global(.dg.chart) { max-height: none; }
+  :global(.dg .band) { fill: color-mix(in srgb, var(--action) 30%, transparent); stroke: var(--action); stroke-width: 1; }
+  :global(.dg text.vl) { font-size: 11.5px; }
+  :global(.dg .rec) { stroke: var(--ink); stroke-width: 2.5; }
+  :global(.dg .trans) { fill: color-mix(in srgb, var(--warn) 12%, transparent); }
+  :global(.dg .lam) { fill: none; stroke: var(--ink-2); stroke-width: 1.6; stroke-dasharray: 5 3; }
+  :global(.dg .mc) { fill: none; stroke-width: 2; }
+  :global(.dg .mc.r0) { stroke: color-mix(in srgb, var(--action) 30%, var(--card)); } :global(.dg .mc.r1) { stroke: color-mix(in srgb, var(--action) 45%, var(--card)); }
+  :global(.dg .mc.r2) { stroke: color-mix(in srgb, var(--action) 60%, var(--card)); } :global(.dg .mc.r3) { stroke: color-mix(in srgb, var(--action) 75%, var(--card)); }
+  :global(.dg .mc.r4) { stroke: color-mix(in srgb, var(--action) 88%, var(--card)); } :global(.dg .mc.r5) { stroke: var(--action); }
   .muted { color: var(--muted); } .small { font-size: 12.5px; }
   .swatches { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; }
   .sw { display: flex; gap: 10px; align-items: center; padding: 8px 10px; border-radius: var(--r-lg); background: var(--plate-2); }

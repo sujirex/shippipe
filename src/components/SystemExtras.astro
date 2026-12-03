@@ -26,7 +26,7 @@ const d = ('error' in r ? null : (r.data as unknown as SystemData));
 
   <div class="card">
     <div class="head"><h2>Where the pressure goes</h2><span class="small muted">Delivery line, fittings, equipment and suction</span></div>
-    <div class="scroll" data-x="losses" set:html={d ? lossesHtml(d) : ''} />
+    <div class="scroll" tabindex="0" role="region" aria-label="Pressure loss table" data-x="losses" set:html={d ? lossesHtml(d) : ''} />
   </div>
 
   <div class="row">
@@ -51,7 +51,7 @@ const d = ('error' in r ? null : (r.data as unknown as SystemData));
       <h2>Bill of materials</h2>
       <button type="button" class="btn" data-csv data-no-print>Download CSV</button>
     </div>
-    <div class="scroll" data-x="bom" set:html={d ? bomHtml(d) : ''} />
+    <div class="scroll" tabindex="0" role="region" aria-label="Bill of materials" data-x="bom" set:html={d ? bomHtml(d) : ''} />
   </div>
 </section>
 

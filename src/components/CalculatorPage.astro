@@ -170,6 +170,7 @@ const cond = (i: InputSpec) => (i.showIf ? { 'data-show-id': i.showIf.id, 'data-
   .chip input { position: absolute; opacity: 0; inset: 0; cursor: pointer; }
   .chip span { display: flex; flex-direction: column; padding: 9px 10px; border: 1px solid var(--border-2); border-radius: var(--r-md); font-size: 12.5px; }
   .chip small { color: var(--faint); font-size: 11px; }
+  .chip input:checked + span small { color: var(--muted); }
   .chip input:checked + span { border: 1.5px solid var(--action); background: var(--action-tint); color: var(--action); }
   .chip input:focus-visible + span { outline: 2px solid var(--action); outline-offset: 2px; }
   .results { display: flex; flex-direction: column; gap: 16px; min-width: 0; }

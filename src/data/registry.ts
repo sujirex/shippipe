@@ -21,6 +21,7 @@ export const TOOLS: Tool[] = [
   { key: 'water-hammer', title: 'Water Hammer', href: '/tools/water-hammer/', section: 'Calculators', keywords: 'surge joukowsky wave speed valve closing', desc: 'Wave speed, Joukowsky surge and safe valve closing time.' },
   { key: 'compressed-air', title: 'Compressed Air Line', href: '/tools/compressed-air/', section: 'Calculators', keywords: 'starting air control air isothermal', desc: 'Isothermal pressure drop and velocity for starting, control and service air.' },
   { key: 'bilge-main', title: 'Bilge Main & Pump', href: '/tools/bilge-main/', section: 'Calculators', keywords: 'solas rule 25 1.68 capacity', desc: 'Rule bore of the main bilge line and minimum bilge pump capacity.' },
+  { key: 'pipe-class', title: 'Piping Class', href: '/tools/pipe-class/', section: 'Calculators', keywords: 'iacs ur p2 class i ii iii hydro test radiography', desc: 'Class I, II or III to IACS UR P2 from medium, pressure and temperature, with test pressure and radiography.' },
   { key: 'project', title: 'Project Overview', href: '/project/', section: 'Reference', keywords: 'dashboard all systems summary bom export', desc: 'All twelve systems side by side, with totals, charts and a combined BOM.' },
   { key: 'guide', title: 'Reference Guide', href: '/guide/', section: 'Reference', keywords: 'velocity table materials iso 14726 colours schedules fittings', desc: 'Velocity bands, materials, pipe colours, schedules, fittings and fluid data.' },
 ];
